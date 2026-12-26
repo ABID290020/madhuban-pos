@@ -23,24 +23,16 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 72px; }
     header {
-      background: var(--primary);
-      color: #fff;
-      padding: 14px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      background: var(--primary); color: #fff; padding: 14px 16px;
+      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     }
     header h1 { margin: 0; font-size: 17px; font-weight: 700; }
     header small { display: block; font-size: 12px; opacity: 0.9; margin-top: 2px; }
     .container { max-width: 600px; margin: 0 auto; padding: 14px; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 14px; }
     .tab-btn {
-      padding: 11px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--card); font-weight: 600; font-size: 14px; cursor: pointer; color: var(--muted);
+      padding: 10px 6px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card); font-weight: 600; font-size: 13px; cursor: pointer; color: var(--muted);
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .card {
@@ -50,9 +42,10 @@
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      width: 100%; padding: 14px 12px; border-radius: 12px; border: none;
-      font-size: 15px; font-weight: 600; cursor: pointer;
+      width: 100%; padding: 12px; border-radius: 12px; border: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
     }
+    .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 8px; width: auto; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-secondary { background: #e2e8f0; color: var(--text); }
     .btn-success { background: #15803d; color: #fff; }
@@ -69,9 +62,23 @@
     .badge-NOT_FOUND { background: var(--red-bg); color: var(--red-txt); }
     .kv { font-size: 14px; line-height: 1.6; }
     .match-item {
-      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 11px;
       margin-top: 8px; font-size: 13px; background: #f8fafc;
     }
+    .company-btn {
+      display: flex; justify-content: space-between; align-items: center;
+      width: 100%; text-align: left; padding: 12px; margin-top: 8px;
+      border: 1px solid var(--border); border-radius: 12px; background: #f8fafc;
+      font-size: 14px; font-weight: 600; cursor: pointer; color: var(--text);
+    }
+    .company-count {
+      background: #ccfbf1; color: #0f766e; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+    }
+    .price-edit-row {
+      display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: end; margin-top: 8px;
+    }
+    .price-edit-row input { margin-top: 2px; padding: 7px 8px; font-size: 13px; }
+    .price-edit-row label { margin-top: 0; font-size: 11px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; color: #334155; }
     input {
       width: 100%; padding: 10px 12px; border: 1px solid var(--border);
@@ -98,7 +105,8 @@
   <div class="container">
     <div class="tabs">
       <button class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 ছবি যাচাই</button>
-      <button class="tab-btn" id="tabSearchBtn" onclick="switchTab('search')">🔍 লিস্ট খুঁজুন</button>
+      <button class="tab-btn" id="tabCompanyBtn" onclick="switchTab('company')">🏢 কোম্পানি</button>
+      <button class="tab-btn" id="tabSearchBtn" onclick="switchTab('search')">🔍 খুঁজুন</button>
     </div>
 
     <div id="scanTab">
@@ -116,10 +124,25 @@
       <div id="resultBox" class="hidden"></div>
     </div>
 
+    <div id="companyTab" class="hidden">
+      <div class="card" id="companyListCard">
+        <input id="companyFilterInput" type="text" placeholder="কোম্পানির নাম খুঁজুন..." oninput="renderCompanyList()" />
+        <div id="companyListResults" style="margin-top: 8px;"></div>
+      </div>
+      <div class="card hidden" id="companyProductsCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <button class="btn btn-secondary btn-sm" onclick="backToCompanies()">← সব কোম্পানি</button>
+          <strong id="selectedCompanyTitle" style="font-size:14px;"></strong>
+        </div>
+        <input id="companyProdFilter" type="text" placeholder="এই কোম্পানির ওষুধ খুঁজুন..." oninput="renderCompanyProducts()" />
+        <div id="companyProductsResults" style="margin-top: 8px;"></div>
+      </div>
+    </div>
+
     <div id="searchTab" class="hidden">
       <div class="card">
         <input id="searchInput" type="text" placeholder="ওষুধের নাম, কোম্পানি বা কোড লিখুন..." oninput="searchProducts()" />
-        <button class="btn btn-secondary" style="margin-top:10px;" onclick="downloadCsv()">📥 নতুন এন্ট্রিসহ CSV/Excel ডাউনলোড</button>
+        <button class="btn btn-secondary" style="margin-top:10px;" onclick="downloadCsv()">📥 আপডেটসহ CSV/Excel ডাউনলোড</button>
         <div id="searchResults" style="margin-top: 10px;"></div>
       </div>
     </div>
@@ -139,7 +162,9 @@
   <script>
     const KEY_STORAGE = 'madhuban_gemini_key';
     const ADDED_STORAGE = 'madhuban_added_products';
+    const EDITS_STORAGE = 'madhuban_price_edits';
     let baseProducts = [];
+    let selectedCompany = null;
 
     const COMPANY_ALIASES = {
       al: ['albion', 'albion laboratories'],
@@ -160,9 +185,22 @@
       cen: ['central', 'central pharmaceuticals']
     };
 
+    function getEdits() {
+      return JSON.parse(localStorage.getItem(EDITS_STORAGE) || '{}');
+    }
+
+    function getProductKey(p, idx) {
+      return (p.c ? p.c : 'NOCODE') + '::' + p.n;
+    }
+
     function getAllProducts() {
       const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
-      return [...baseProducts, ...added];
+      const edits = getEdits();
+      return [...baseProducts, ...added].map((p, idx) => {
+        const k = getProductKey(p, idx);
+        const e = edits[k];
+        return e ? { ...p, pp: e.pp, sp: e.sp, _key: k } : { ...p, _key: k };
+      });
     }
 
     function updateStatus() {
@@ -193,10 +231,104 @@
 
     function switchTab(tab) {
       document.getElementById('scanTab').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('companyTab').classList.toggle('hidden', tab !== 'company');
       document.getElementById('searchTab').classList.toggle('hidden', tab !== 'search');
       document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabCompanyBtn').classList.toggle('active', tab === 'company');
       document.getElementById('tabSearchBtn').classList.toggle('active', tab === 'search');
+      if (tab === 'company') renderCompanyList();
       if (tab === 'search') searchProducts();
+    }
+
+    function productCardHtml(p, uid) {
+      return `
+        <div class="match-item">
+          <div><strong>${esc(p.n)}</strong> (${esc(p.c || '—')})</div>
+          <div>কোম্পানি: ${esc(p.b || '—')}</div>
+          <div class="price-edit-row">
+            <div>
+              <label>কেনা দাম</label>
+              <input id="pp_${uid}" type="number" step="0.01" value="${p.pp || 0}" />
+            </div>
+            <div>
+              <label>বিক্রয় দাম</label>
+              <input id="sp_${uid}" type="number" step="0.01" value="${p.sp || 0}" />
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="savePriceEdit('${escAttr(p._key)}', '${uid}')">সেভ</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function savePriceEdit(prodKey, uid) {
+      const pp = Number(document.getElementById('pp_' + uid).value || 0);
+      const sp = Number(document.getElementById('sp_' + uid).value || 0);
+      const edits = getEdits();
+      edits[prodKey] = { pp, sp };
+      localStorage.setItem(EDITS_STORAGE, JSON.stringify(edits));
+      alert(`দাম আপডেট হয়েছে! কেনা: ${pp}, বিক্রয়: ${sp}`);
+    }
+
+    function renderCompanyList() {
+      const q = norm(document.getElementById('companyFilterInput').value);
+      const counts = {};
+      let noCompanyCount = 0;
+      for (const p of getAllProducts()) {
+        if (!p.b || !p.b.trim()) {
+          noCompanyCount++;
+        } else {
+          counts[p.b] = (counts[p.b] || 0) + 1;
+        }
+      }
+      const list = Object.entries(counts)
+        .filter(([name]) => !q || norm(name).includes(q))
+        .sort((a, b) => b[1] - a[1]);
+
+      const noCompBtn = (!q && noCompanyCount > 0) ? `
+        <button class="company-btn" style="background:#fef3c7; border-color:#f59e0b; color:#92400e;" onclick="openCompany('__NO_COMPANY__')">
+          <span>⚠️ কোম্পানির নাম দেওয়া নেই</span>
+          <span class="company-count" style="background:#fde68a; color:#92400e;">${noCompanyCount}টি</span>
+        </button>
+      ` : '';
+
+      document.getElementById('companyListResults').innerHTML =
+        `<div style="font-size:12px; color:#64748b;">মোট কোম্পানি: ${list.length}টি</div>` +
+        noCompBtn +
+        list.map(([name, cnt]) => `
+          <button class="company-btn" onclick="openCompany('${escAttr(name)}')">
+            <span>${esc(name)}</span>
+            <span class="company-count">${cnt}টি</span>
+          </button>
+        `).join('');
+    }
+
+    function openCompany(name) {
+      selectedCompany = name;
+      document.getElementById('companyListCard').classList.add('hidden');
+      document.getElementById('companyProductsCard').classList.remove('hidden');
+      document.getElementById('selectedCompanyTitle').textContent =
+        name === '__NO_COMPANY__' ? 'কোম্পানির নাম দেওয়া নেই' : name;
+      document.getElementById('companyProdFilter').value = '';
+      renderCompanyProducts();
+    }
+
+    function backToCompanies() {
+      selectedCompany = null;
+      document.getElementById('companyProductsCard').classList.add('hidden');
+      document.getElementById('companyListCard').classList.remove('hidden');
+    }
+
+    function renderCompanyProducts() {
+      const q = norm(document.getElementById('companyProdFilter').value);
+      const list = getAllProducts().filter(p => {
+        const isTarget = selectedCompany === '__NO_COMPANY__'
+          ? (!p.b || !p.b.trim())
+          : (p.b === selectedCompany);
+        return isTarget && (!q || norm(p.n).includes(q) || p.c.toLowerCase().includes(q));
+      });
+      document.getElementById('companyProductsResults').innerHTML =
+        `<div style="font-size:12px; color:#64748b; margin-bottom:6px;">প্রোডাক্ট: ${list.length}টি</div>` +
+        list.map((p, i) => productCardHtml(p, 'c_' + i)).join('');
     }
 
     function norm(s) {
@@ -332,13 +464,8 @@
 
       let matchesHtml = '';
       if (v.matches.length) {
-        matchesHtml = '<div style="margin-top:10px;"><strong>লিস্টে কাছাকাছি প্রোডাক্ট:</strong>' +
-          v.matches.map(m => `
-            <div class="match-item">
-              <div><strong>${esc(m.product.n)}</strong> (${esc(m.product.c)})</div>
-              <div>কোম্পানি: ${esc(m.product.b || '—')} | কেনা দাম: ${m.product.pp || 0} | বিক্রয় দাম: ${m.product.sp || 0}</div>
-            </div>
-          `).join('') + '</div>';
+        matchesHtml = '<div style="margin-top:10px;"><strong>লিস্টে কাছাকাছি প্রোডাক্ট (দাম এডিট করতে পারবেন):</strong>' +
+          v.matches.map((m, i) => productCardHtml(m.product, 'm_' + i)).join('') + '</div>';
       }
 
       const formHtml = v.status !== 'FOUND' ? `
@@ -391,7 +518,7 @@
       });
       localStorage.setItem(ADDED_STORAGE, JSON.stringify(added));
       updateStatus();
-      alert(`সেভ হয়েছে! (${code}) — 'লিস্ট খুঁজুন' ট্যাব থেকে যেকোনো সময় CSV/Excel ডাউনলোড করতে পারবেন।`);
+      alert(`সেভ হয়েছে! (${code}) — 'খুঁজুন' ট্যাব থেকে যেকোনো সময় CSV/Excel ডাউনলোড করতে পারবেন।`);
     }
 
     function searchProducts() {
@@ -400,12 +527,7 @@
       const filtered = q ? all.filter(p => norm(p.n).includes(q) || norm(p.b).includes(q) || p.c.toLowerCase().includes(q)) : all;
       const el = document.getElementById('searchResults');
       el.innerHTML = `<div style="font-size:12px; color:#64748b; margin-bottom:6px;">মোট মিলেছে: ${filtered.length}টি</div>` +
-        filtered.slice(0, 30).map(p => `
-          <div class="match-item">
-            <div><strong>${esc(p.n)}</strong> (${esc(p.c)})</div>
-            <div>কোম্পানি: ${esc(p.b || '—')} | কেনা দাম: ${p.pp || 0} | বিক্রয় দাম: ${p.sp || 0}</div>
-          </div>
-        `).join('');
+        filtered.slice(0, 30).map((p, i) => productCardHtml(p, 's_' + i)).join('');
     }
 
     function downloadCsv() {
@@ -422,6 +544,9 @@
 
     function esc(s) {
       return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function escAttr(s) {
+      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
     init();
