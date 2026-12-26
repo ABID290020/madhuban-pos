@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>মধুবন ফার্মেসী — প্রোডাক্ট ইনপুট যাচাই</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green-bg: #dcfce7;
+      --green-txt: #166534;
+      --amber-bg: #fef3c7;
+      --amber-txt: #92400e;
+      --red-bg: #fee2e2;
+      --red-txt: #991b1b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 72px; }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+    header small { display: block; font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    .container { max-width: 600px; margin: 0 auto; padding: 14px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 11px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card); font-weight: 600; font-size: 14px; cursor: pointer; color: var(--muted);
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 14px;
+    }
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; padding: 14px 12px; border-radius: 12px; border: none;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    .btn-success { background: #15803d; color: #fff; }
+    .preview-img {
+      width: 100%; max-height: 240px; object-fit: contain;
+      border-radius: 12px; background: #e2e8f0; margin-top: 12px;
+    }
+    .badge {
+      display: inline-block; padding: 6px 12px; border-radius: 999px;
+      font-weight: 700; font-size: 13px; margin-bottom: 10px;
+    }
+    .badge-FOUND { background: var(--green-bg); color: var(--green-txt); }
+    .badge-COMPANY_MISMATCH { background: var(--amber-bg); color: var(--amber-txt); }
+    .badge-NOT_FOUND { background: var(--red-bg); color: var(--red-txt); }
+    .kv { font-size: 14px; line-height: 1.6; }
+    .match-item {
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      margin-top: 8px; font-size: 13px; background: #f8fafc;
+    }
+    label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; color: #334155; }
+    input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 15px; margin-top: 4px;
+    }
+    .loader { text-align: center; padding: 20px; font-weight: 600; color: var(--primary); }
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 420px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>মধুবন ফার্মেসী — প্রোডাক্ট ইনপুট যাচাই</h1>
+      <small id="statusLine">লোড হচ্ছে...</small>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 ছবি যাচাই</button>
+      <button class="tab-btn" id="tabSearchBtn" onclick="switchTab('search')">🔍 লিস্ট খুঁজুন</button>
+    </div>
+
+    <div id="scanTab">
+      <div class="card">
+        <div class="action-grid">
+          <button class="btn btn-primary" onclick="document.getElementById('camInput').click()">📷 ক্যামেরা</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('galInput').click()">🖼️ গ্যালারি</button>
+        </div>
+        <input id="camInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFile(this)" />
+        <input id="galInput" type="file" accept="image/*" class="hidden" onchange="handleFile(this)" />
+        <img id="previewImg" class="preview-img hidden" />
+      </div>
+
+      <div id="loadingBox" class="card loader hidden">⏳ AI দিয়ে ওষুধ ও কোম্পানি যাচাই করা হচ্ছে...</div>
+      <div id="resultBox" class="hidden"></div>
+    </div>
+
+    <div id="searchTab" class="hidden">
+      <div class="card">
+        <input id="searchInput" type="text" placeholder="ওষুধের নাম, কোম্পানি বা কোড লিখুন..." oninput="searchProducts()" />
+        <button class="btn btn-secondary" style="margin-top:10px;" onclick="downloadCsv()">📥 নতুন এন্ট্রিসহ CSV/Excel ডাউনলোড</button>
+        <div id="searchResults" style="margin-top: 10px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="keyModal">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">Gemini API Key দিন (একবারই)</h3>
+      <p style="font-size:13px; color:#64748b;">এই Key শুধু আপনার ফোনেই সেভ থাকবে, অন্য কোথাও যাবে না।</p>
+      <input id="apiKeyInput" type="password" placeholder="AQ... বা AIza..." />
+      <div style="display:flex; gap:8px; margin-top:14px;">
+        <button class="btn btn-primary" onclick="saveKey()">সেভ করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_STORAGE = 'madhuban_gemini_key';
+    const ADDED_STORAGE = 'madhuban_added_products';
+    let baseProducts = [];
+
+    const COMPANY_ALIASES = {
+      al: ['albion', 'albion laboratories'],
+      eu: ['euro', 'euro pharma'],
+      ku: ['ku', 'kumar'],
+      z: ['ziska', 'ziska pharmaceuticals'],
+      bio: ['biopharma', 'bio pharma'],
+      smc: ['smc'],
+      sq: ['square'],
+      inc: ['incepta'],
+      bex: ['beximco'],
+      ops: ['opsonin'],
+      acm: ['acme'],
+      ren: ['renata'],
+      esk: ['eskayef'],
+      ari: ['aristopharma'],
+      hel: ['healthcare'],
+      cen: ['central', 'central pharmaceuticals']
+    };
+
+    function getAllProducts() {
+      const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
+      return [...baseProducts, ...added];
+    }
+
+    function updateStatus() {
+      const all = getAllProducts();
+      document.getElementById('statusLine').textContent = `মোট প্রোডাক্ট: ${all.length}টি`;
+    }
+
+    async function init() {
+      if (location.hash.startsWith('#key=')) {
+        const k = decodeURIComponent(location.hash.slice(5)).trim();
+        if (k) localStorage.setItem(KEY_STORAGE, k);
+        history.replaceState(null, '', location.pathname);
+      }
+      const res = await fetch('./products.json');
+      baseProducts = await res.json();
+      updateStatus();
+      if (!localStorage.getItem(KEY_STORAGE)) {
+        document.getElementById('keyModal').classList.add('open');
+      }
+    }
+
+    function saveKey() {
+      const k = document.getElementById('apiKeyInput').value.trim();
+      if (!k) return alert('API Key লিখুন');
+      localStorage.setItem(KEY_STORAGE, k);
+      document.getElementById('keyModal').classList.remove('open');
+    }
+
+    function switchTab(tab) {
+      document.getElementById('scanTab').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('searchTab').classList.toggle('hidden', tab !== 'search');
+      document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabSearchBtn').classList.toggle('active', tab === 'search');
+      if (tab === 'search') searchProducts();
+    }
+
+    function norm(s) {
+      return String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function similarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const m = [];
+      for (let i = 0; i <= a.length; i++) m[i] = [i];
+      for (let j = 0; j <= b.length; j++) m[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          m[i][j] = Math.min(
+            m[i-1][j] + 1,
+            m[i][j-1] + 1,
+            m[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)
+          );
+        }
+      }
+      return 1 - m[a.length][b.length] / Math.max(a.length, b.length);
+    }
+
+    function brandScore(dComp, pBrand, pName) {
+      const dc = norm(dComp);
+      const rb = norm(pBrand);
+      if (!dc) return 0.5;
+      const br = (pName.match(/\(([a-zA-Z0-9]+)\)/) || [])[1]?.toLowerCase();
+      if (br && COMPANY_ALIASES[br]) {
+        for (const al of COMPANY_ALIASES[br]) {
+          if (dc.includes(al) || al.includes(dc)) return 0.95;
+        }
+      }
+      if (!rb) return 0;
+      const strip = new Set(['ltd', 'limited', 'pharma', 'pharmaceuticals', 'pharmaceutical', 'laboratories', 'lab']);
+      const dt = dc.split(' ').filter(w => !strip.has(w));
+      const rt = rb.split(' ').filter(w => !strip.has(w));
+      if (dt.length && rt.length && dt[0] === rt[0]) return 0.95;
+      return similarity(dt.join(' '), rt.join(' '));
+    }
+
+    function matchProducts(detected) {
+      const dName = norm(detected.product_name);
+      const dGen = norm(detected.generic_name);
+      const dComp = detected.company_name || '';
+      const dFirst = dName.split(' ')[0] || '';
+      const gFirst = dGen.split(' ')[0] || '';
+
+      const cands = [];
+      for (const p of getAllProducts()) {
+        const pn = norm(p.n);
+        if (!pn) continue;
+        let ns = similarity(dName, pn);
+        if (dName && (pn.includes(dName) || dName.includes(pn))) ns = Math.max(ns, 0.9);
+        const pFirst = pn.split(' ')[0] || '';
+        if (dFirst.length >= 4 && dFirst === pFirst) ns = Math.max(ns, 0.88);
+        let gs = 0;
+        if (gFirst.length >= 5 && pn.includes(gFirst)) gs = 0.82;
+        const bestText = Math.max(ns, gs);
+        if (bestText >= 0.65) {
+          const bs = brandScore(dComp, p.b, p.n);
+          cands.push({ product: p, name_score: ns, generic_score: gs, brand_score: bs, combined: bestText * 0.7 + bs * 0.3 });
+        }
+      }
+      cands.sort((a, b) => b.combined - a.combined);
+      const top = cands.slice(0, 5);
+      if (top.length) {
+        const b = top[0];
+        if (b.name_score >= 0.82 && b.brand_score >= 0.6) {
+          return { status: 'FOUND', message_bn: `এই প্রোডাক্টটি (${b.product.n}) আগে থেকেই আপনার লিস্টে আছে।`, matches: top };
+        }
+        if (b.name_score >= 0.78 || b.generic_score >= 0.8) {
+          return { status: 'COMPANY_MISMATCH', message_bn: `সতর্কতা: কাছাকাছি নাম বা জেনেরিকের প্রোডাক্ট আছে, তবে '${dComp || 'এই কোম্পানি'}'-এর প্রোডাক্টটি নিশ্চিতভাবে পাওয়া যায়নি।`, matches: top };
+        }
+      }
+      return { status: 'NOT_FOUND', message_bn: `সতর্কতা: '${dComp || 'অজানা কোম্পানি'}'-এর '${detected.product_name || ''}' প্রোডাক্টটি আপনার লিস্টে নেই! এখন এন্ট্রি করতে হবে।`, matches: top };
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result.split(',')[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    async function handleFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const key = localStorage.getItem(KEY_STORAGE);
+      if (!key) return document.getElementById('keyModal').classList.add('open');
+
+      const img = document.getElementById('previewImg');
+      img.src = URL.createObjectURL(file);
+      img.classList.remove('hidden');
+
+      document.getElementById('loadingBox').classList.remove('hidden');
+      document.getElementById('resultBox').classList.add('hidden');
+
+      try {
+        const b64 = await fileToBase64(file);
+        const prompt = "You are a Bangladeshi pharmacy expert AI. Inspect this medicine photo and return ONLY valid JSON with keys: product_name, generic_name, company_name, category, unit, pack_size.";
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }, { text: prompt }] }],
+            generationConfig: { response_mime_type: 'application/json', temperature: 0.1 }
+          })
+        });
+        const data = await res.json();
+        document.getElementById('loadingBox').classList.add('hidden');
+        if (!res.ok) throw new Error(data.error?.message || 'API error');
+        const detected = JSON.parse(data.candidates[0].content.parts[0].text);
+        const verification = matchProducts(detected);
+        renderResult(detected, verification);
+      } catch (e) {
+        document.getElementById('loadingBox').classList.add('hidden');
+        alert('যাচাই করতে সমস্যা হয়েছে: ' + e.message);
+      }
+    }
+
+    function renderResult(d, v) {
+      const box = document.getElementById('resultBox');
+      box.classList.remove('hidden');
+      const badgeText = {
+        FOUND: '✅ লিস্টে আছে',
+        COMPANY_MISMATCH: '⚠️ সতর্কতা: কোম্পানি বা নাম মিলছে না',
+        NOT_FOUND: '🚨 লিস্টে নেই — এন্ট্রি করতে হবে'
+      }[v.status];
+
+      let matchesHtml = '';
+      if (v.matches.length) {
+        matchesHtml = '<div style="margin-top:10px;"><strong>লিস্টে কাছাকাছি প্রোডাক্ট:</strong>' +
+          v.matches.map(m => `
+            <div class="match-item">
+              <div><strong>${esc(m.product.n)}</strong> (${esc(m.product.c)})</div>
+              <div>কোম্পানি: ${esc(m.product.b || '—')} | কেনা দাম: ${m.product.pp || 0} | বিক্রয় দাম: ${m.product.sp || 0}</div>
+            </div>
+          `).join('') + '</div>';
+      }
+
+      const formHtml = v.status !== 'FOUND' ? `
+        <div class="card">
+          <h3 style="margin-top:0;">নতুন প্রোডাক্ট এন্ট্রি করুন</h3>
+          <label>প্রোডাক্টের নাম</label>
+          <input id="addName" value="${esc(d.product_name || '')}" />
+          <label>কোম্পানি / ব্র্যান্ড</label>
+          <input id="addBrand" value="${esc(d.company_name || '')}" />
+          <label>ক্যাটাগরি</label>
+          <input id="addCat" value="${esc(d.category || 'Tablet')}" />
+          <label>ইউনিট (box / PCS)</label>
+          <input id="addUnit" value="${esc(d.unit || 'box')}" />
+          <label>কেনা দাম (Purchase Price)</label>
+          <input id="addPP" type="number" step="0.01" value="0" />
+          <label>বিক্রয় দাম (Sales Price)</label>
+          <input id="addSP" type="number" step="0.01" value="0" />
+          <button class="btn btn-success" style="margin-top:14px;" onclick="saveNew()">✅ অনুমতি দিন ও সেভ করুন</button>
+        </div>
+      ` : '';
+
+      box.innerHTML = `
+        <div class="card">
+          <div class="badge badge-${v.status}">${badgeText}</div>
+          <p style="margin:0 0 10px 0; font-weight:600;">${esc(v.message_bn)}</p>
+          <div class="kv">
+            <div><strong>শনাক্তকৃত নাম:</strong> ${esc(d.product_name || '—')}</div>
+            <div><strong>জেনেরিক:</strong> ${esc(d.generic_name || '—')}</div>
+            <div><strong>কোম্পানি:</strong> ${esc(d.company_name || '—')}</div>
+            <div><strong>ধরন / প্যাক:</strong> ${esc(d.category || '—')} (${esc(d.pack_size || '—')})</div>
+          </div>
+          ${matchesHtml}
+        </div>
+        ${formHtml}
+      `;
+    }
+
+    function saveNew() {
+      const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
+      const code = 'NEW' + String(added.length + 1).padStart(4, '0');
+      added.push({
+        c: code,
+        n: document.getElementById('addName').value.trim(),
+        b: document.getElementById('addBrand').value.trim(),
+        cat: document.getElementById('addCat').value.trim(),
+        u: document.getElementById('addUnit').value.trim(),
+        pp: Number(document.getElementById('addPP').value || 0),
+        sp: Number(document.getElementById('addSP').value || 0),
+        img: ''
+      });
+      localStorage.setItem(ADDED_STORAGE, JSON.stringify(added));
+      updateStatus();
+      alert(`সেভ হয়েছে! (${code}) — 'লিস্ট খুঁজুন' ট্যাব থেকে যেকোনো সময় CSV/Excel ডাউনলোড করতে পারবেন।`);
+    }
+
+    function searchProducts() {
+      const q = norm(document.getElementById('searchInput').value);
+      const all = getAllProducts();
+      const filtered = q ? all.filter(p => norm(p.n).includes(q) || norm(p.b).includes(q) || p.c.toLowerCase().includes(q)) : all;
+      const el = document.getElementById('searchResults');
+      el.innerHTML = `<div style="font-size:12px; color:#64748b; margin-bottom:6px;">মোট মিলেছে: ${filtered.length}টি</div>` +
+        filtered.slice(0, 30).map(p => `
+          <div class="match-item">
+            <div><strong>${esc(p.n)}</strong> (${esc(p.c)})</div>
+            <div>কোম্পানি: ${esc(p.b || '—')} | কেনা দাম: ${p.pp || 0} | বিক্রয় দাম: ${p.sp || 0}</div>
+          </div>
+        `).join('');
+    }
+
+    function downloadCsv() {
+      const rows = [['Item Code', 'Item Name', 'Brand', 'Category', 'Unit', 'Purchase Price', 'Sales Price']];
+      for (const p of getAllProducts()) {
+        rows.push([p.c, p.n, p.b, p.cat, p.u, p.pp, p.sp]);
+      }
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = 'madhuban_products_updated.csv';
+      a.click();
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    init();
+  </script>
+</body>
+</html>
