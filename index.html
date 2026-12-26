@@ -199,7 +199,7 @@
       return [...baseProducts, ...added].map((p, idx) => {
         const k = getProductKey(p, idx);
         const e = edits[k];
-        return e ? { ...p, pp: e.pp, sp: e.sp, _key: k } : { ...p, _key: k };
+        return e ? { ...p, b: e.b !== undefined ? e.b : p.b, pp: e.pp, sp: e.sp, _key: k } : { ...p, _key: k };
       });
     }
 
@@ -244,7 +244,10 @@
       return `
         <div class="match-item">
           <div><strong>${esc(p.n)}</strong> (${esc(p.c || '—')})</div>
-          <div>কোম্পানি: ${esc(p.b || '—')}</div>
+          <div style="margin-top:6px;">
+            <label style="margin-top:0; font-size:11px;">কোম্পানি / ব্র্যান্ড</label>
+            <input id="br_${uid}" type="text" placeholder="কোম্পানির নাম লিখুন..." value="${esc(p.b || '')}" style="margin-top:2px; padding:7px 8px; font-size:13px;" />
+          </div>
           <div class="price-edit-row">
             <div>
               <label>কেনা দাম</label>
@@ -261,12 +264,14 @@
     }
 
     function savePriceEdit(prodKey, uid) {
+      const b = document.getElementById('br_' + uid).value.trim();
       const pp = Number(document.getElementById('pp_' + uid).value || 0);
       const sp = Number(document.getElementById('sp_' + uid).value || 0);
       const edits = getEdits();
-      edits[prodKey] = { pp, sp };
+      edits[prodKey] = { b, pp, sp };
       localStorage.setItem(EDITS_STORAGE, JSON.stringify(edits));
-      alert(`দাম আপডেট হয়েছে! কেনা: ${pp}, বিক্রয়: ${sp}`);
+      alert(`সেভ হয়েছে! কোম্পানি: ${b || '—'}, কেনা: ${pp}, বিক্রয়: ${sp}`);
+      if (selectedCompany) renderCompanyProducts();
     }
 
     function renderCompanyList() {
