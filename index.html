@@ -240,13 +240,59 @@
       if (tab === 'search') searchProducts();
     }
 
+    function getCompanyList() {
+      const set = new Set();
+      for (const p of getAllProducts()) {
+        if (p.b && p.b.trim()) set.add(p.b.trim());
+      }
+      return Array.from(set).sort((a, b) => a.localeCompare(b));
+    }
+
+    function brandSelectHtml(currentBrand, uid) {
+      const companies = getCompanyList();
+      const cur = (currentBrand || '').trim();
+      const inList = cur && companies.includes(cur);
+      const opts = [
+        `<option value="">-- কোম্পানি সিলেক্ট করুন --</option>`,
+        ...companies.map(c => `<option value="${esc(c)}" ${c === cur ? 'selected' : ''}>${esc(c)}</option>`),
+        `<option value="__NEW__" ${cur && !inList ? 'selected' : ''}>+ নতুন কোম্পানি যোগ করুন...</option>`
+      ].join('');
+      const showNew = cur && !inList;
+      return `
+        <select id="brSel_${uid}" onchange="onBrandSelect('${uid}')" style="width:100%; padding:7px 8px; border:1px solid var(--border); border-radius:8px; font-size:13px; margin-top:2px; background:#fff;">
+          ${opts}
+        </select>
+        <input id="brNew_${uid}" type="text" placeholder="নতুন কোম্পানির নাম লিখুন..." value="${showNew ? esc(cur) : ''}" class="${showNew ? '' : 'hidden'}" style="margin-top:4px; padding:7px 8px; font-size:13px;" />
+      `;
+    }
+
+    function onBrandSelect(uid) {
+      const sel = document.getElementById('brSel_' + uid);
+      const inp = document.getElementById('brNew_' + uid);
+      if (sel.value === '__NEW__') {
+        inp.classList.remove('hidden');
+        inp.focus();
+      } else {
+        inp.classList.add('hidden');
+      }
+    }
+
+    function getSelectedBrand(uid) {
+      const sel = document.getElementById('brSel_' + uid);
+      if (!sel) return '';
+      if (sel.value === '__NEW__') {
+        return (document.getElementById('brNew_' + uid).value || '').trim();
+      }
+      return sel.value.trim();
+    }
+
     function productCardHtml(p, uid) {
       return `
         <div class="match-item">
           <div><strong>${esc(p.n)}</strong> (${esc(p.c || '—')})</div>
           <div style="margin-top:6px;">
             <label style="margin-top:0; font-size:11px;">কোম্পানি / ব্র্যান্ড</label>
-            <input id="br_${uid}" type="text" placeholder="কোম্পানির নাম লিখুন..." value="${esc(p.b || '')}" style="margin-top:2px; padding:7px 8px; font-size:13px;" />
+            ${brandSelectHtml(p.b, uid)}
           </div>
           <div class="price-edit-row">
             <div>
@@ -264,7 +310,7 @@
     }
 
     function savePriceEdit(prodKey, uid) {
-      const b = document.getElementById('br_' + uid).value.trim();
+      const b = getSelectedBrand(uid);
       const pp = Number(document.getElementById('pp_' + uid).value || 0);
       const sp = Number(document.getElementById('sp_' + uid).value || 0);
       const edits = getEdits();
@@ -479,7 +525,7 @@
           <label>প্রোডাক্টের নাম</label>
           <input id="addName" value="${esc(d.product_name || '')}" />
           <label>কোম্পানি / ব্র্যান্ড</label>
-          <input id="addBrand" value="${esc(d.company_name || '')}" />
+          ${brandSelectHtml(d.company_name || '', 'add')}
           <label>ক্যাটাগরি</label>
           <input id="addCat" value="${esc(d.category || 'Tablet')}" />
           <label>ইউনিট (box / PCS)</label>
@@ -514,7 +560,7 @@
       added.push({
         c: code,
         n: document.getElementById('addName').value.trim(),
-        b: document.getElementById('addBrand').value.trim(),
+        b: getSelectedBrand('add'),
         cat: document.getElementById('addCat').value.trim(),
         u: document.getElementById('addUnit').value.trim(),
         pp: Number(document.getElementById('addPP').value || 0),
