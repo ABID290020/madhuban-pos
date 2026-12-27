@@ -195,8 +195,10 @@
 
     function getAllProducts() {
       const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
+      const baseKeys = new Set(baseProducts.map(p => norm(p.n) + '::' + norm(p.b)));
+      const uniqueAdded = added.filter(p => !baseKeys.has(norm(p.n) + '::' + norm(p.b)));
       const edits = getEdits();
-      return [...baseProducts, ...added].map((p, idx) => {
+      return [...baseProducts, ...uniqueAdded].map((p, idx) => {
         const k = getProductKey(p, idx);
         const e = edits[k];
         return e ? { ...p, b: e.b !== undefined ? e.b : p.b, pp: e.pp, sp: e.sp, _key: k } : { ...p, _key: k };
@@ -214,7 +216,7 @@
         if (k) localStorage.setItem(KEY_STORAGE, k);
         history.replaceState(null, '', location.pathname);
       }
-      const res = await fetch('./products.json');
+      const res = await fetch('./products.json?v=' + Date.now(), { cache: 'no-store' });
       baseProducts = await res.json();
       updateStatus();
       if (!localStorage.getItem(KEY_STORAGE)) {
