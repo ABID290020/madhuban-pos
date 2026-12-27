@@ -29,10 +29,10 @@
     header h1 { margin: 0; font-size: 17px; font-weight: 700; }
     header small { display: block; font-size: 12px; opacity: 0.9; margin-top: 2px; }
     .container { max-width: 600px; margin: 0 auto; padding: 14px; }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
     .tab-btn {
-      padding: 10px 6px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--card); font-weight: 600; font-size: 13px; cursor: pointer; color: var(--muted);
+      padding: 10px 4px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card); font-weight: 600; font-size: 12px; cursor: pointer; color: var(--muted);
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .card {
@@ -104,7 +104,8 @@
 
   <div class="container">
     <div class="tabs">
-      <button class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 ছবি যাচাই</button>
+      <button class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 যাচাই</button>
+      <button class="tab-btn" id="tabAddBtn" onclick="switchTab('add')">➕ নতুন যোগ</button>
       <button class="tab-btn" id="tabCompanyBtn" onclick="switchTab('company')">🏢 কোম্পানি</button>
       <button class="tab-btn" id="tabSearchBtn" onclick="switchTab('search')">🔍 খুঁজুন</button>
     </div>
@@ -122,6 +123,25 @@
 
       <div id="loadingBox" class="card loader hidden">⏳ AI দিয়ে ওষুধ ও কোম্পানি যাচাই করা হচ্ছে...</div>
       <div id="resultBox" class="hidden"></div>
+    </div>
+
+    <div id="addTab" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">নতুন প্রোডাক্ট সরাসরি যোগ করুন</h3>
+        <label>প্রোডাক্টের নাম</label>
+        <input id="manName" placeholder="যেমন: Napa Extend" />
+        <label>কোম্পানি / ব্র্যান্ড</label>
+        <div id="manBrandContainer"></div>
+        <label>ক্যাটাগরি</label>
+        <input id="manCat" value="Tablet" />
+        <label>ইউনিট (box / PCS / Bottle)</label>
+        <input id="manUnit" value="box" />
+        <label>কেনা দাম (Purchase Price)</label>
+        <input id="manPP" type="number" step="0.01" value="0" />
+        <label>বিক্রয় দাম (Sales Price)</label>
+        <input id="manSP" type="number" step="0.01" value="0" />
+        <button class="btn btn-success" style="margin-top:14px;" onclick="saveManualNew()">✅ সেভ করুন (লাইভ শিটে)</button>
+      </div>
     </div>
 
     <div id="companyTab" class="hidden">
@@ -251,13 +271,52 @@
 
     function switchTab(tab) {
       document.getElementById('scanTab').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('addTab').classList.toggle('hidden', tab !== 'add');
       document.getElementById('companyTab').classList.toggle('hidden', tab !== 'company');
       document.getElementById('searchTab').classList.toggle('hidden', tab !== 'search');
       document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabAddBtn').classList.toggle('active', tab === 'add');
       document.getElementById('tabCompanyBtn').classList.toggle('active', tab === 'company');
       document.getElementById('tabSearchBtn').classList.toggle('active', tab === 'search');
+      if (tab === 'add') {
+        document.getElementById('manBrandContainer').innerHTML = brandSelectHtml('', 'man');
+      }
       if (tab === 'company') renderCompanyList();
       if (tab === 'search') searchProducts();
+    }
+
+    async function saveManualNew() {
+      const n = document.getElementById('manName').value.trim();
+      if (!n) return alert('প্রোডাক্টের নাম লিখুন');
+      const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
+      const code = 'NEW' + String(baseProducts.length + added.length + 1).padStart(4, '0');
+      const item = {
+        c: code,
+        n,
+        b: getSelectedBrand('man'),
+        cat: document.getElementById('manCat').value.trim() || 'Tablet',
+        u: document.getElementById('manUnit').value.trim() || 'box',
+        pp: Number(document.getElementById('manPP').value || 0),
+        sp: Number(document.getElementById('manSP').value || 0),
+        img: ''
+      };
+      added.push(item);
+      localStorage.setItem(ADDED_STORAGE, JSON.stringify(added));
+      const sheetUrl = getSheetUrl();
+      if (sheetUrl) {
+        try {
+          await fetch(sheetUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({ action: 'add', ...item })
+          });
+        } catch (e) {}
+      }
+      document.getElementById('manName').value = '';
+      document.getElementById('manPP').value = '0';
+      document.getElementById('manSP').value = '0';
+      updateStatus();
+      alert(`সেভ হয়েছে! (${item.n})${sheetUrl ? ' — লাইভ Google Sheet-এ পাঠানো হয়েছে!' : ''}`);
     }
 
     function getCompanyList() {
