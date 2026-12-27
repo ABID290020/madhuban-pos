@@ -161,6 +161,7 @@
 
   <script>
     const KEY_STORAGE = 'madhuban_gemini_key';
+    const SHEET_STORAGE = 'madhuban_sheet_url';
     const ADDED_STORAGE = 'madhuban_added_products';
     const EDITS_STORAGE = 'madhuban_price_edits';
     let baseProducts = [];
@@ -207,17 +208,29 @@
 
     function updateStatus() {
       const all = getAllProducts();
-      document.getElementById('statusLine').textContent = `মোট প্রোডাক্ট: ${all.length}টি`;
+      const live = localStorage.getItem(SHEET_STORAGE) ? ' | লাইভ শিট ✅' : '';
+      document.getElementById('statusLine').textContent = `মোট প্রোডাক্ট: ${all.length}টি${live}`;
     }
 
     async function init() {
-      if (location.hash.startsWith('#key=')) {
-        const k = decodeURIComponent(location.hash.slice(5)).trim();
-        if (k) localStorage.setItem(KEY_STORAGE, k);
+      if (location.hash && location.hash.length > 1) {
+        const params = new URLSearchParams(location.hash.slice(1));
+        if (params.get('key')) localStorage.setItem(KEY_STORAGE, params.get('key').trim());
+        if (params.get('sheet')) localStorage.setItem(SHEET_STORAGE, params.get('sheet').trim());
         history.replaceState(null, '', location.pathname);
       }
-      const res = await fetch('./products.json?v=' + Date.now(), { cache: 'no-store' });
-      baseProducts = await res.json();
+      const sheetUrl = localStorage.getItem(SHEET_STORAGE);
+      if (sheetUrl) {
+        try {
+          const res = await fetch(sheetUrl + '?t=' + Date.now(), { cache: 'no-store' });
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length) baseProducts = rows;
+        } catch (e) { console.warn('Sheet load fallback:', e); }
+      }
+      if (!baseProducts.length) {
+        const res = await fetch('./products.json?v=' + Date.now(), { cache: 'no-store' });
+        baseProducts = await res.json();
+      }
       updateStatus();
       if (!localStorage.getItem(KEY_STORAGE)) {
         document.getElementById('keyModal').classList.add('open');
@@ -311,13 +324,26 @@
       `;
     }
 
-    function savePriceEdit(prodKey, uid) {
+    async function savePriceEdit(prodKey, uid) {
       const b = getSelectedBrand(uid);
       const pp = Number(document.getElementById('pp_' + uid).value || 0);
       const sp = Number(document.getElementById('sp_' + uid).value || 0);
       const edits = getEdits();
       edits[prodKey] = { b, pp, sp };
       localStorage.setItem(EDITS_STORAGE, JSON.stringify(edits));
+
+      const sheetUrl = localStorage.getItem(SHEET_STORAGE);
+      if (sheetUrl) {
+        const [c, ...nParts] = prodKey.split('::');
+        const n = nParts.join('::');
+        try {
+          await fetch(sheetUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({ action: 'edit', c: c === 'NOCODE' ? '' : c, n, b, pp, sp })
+          });
+        } catch (e) {}
+      }
       alert(`সেভ হয়েছে! কোম্পানি: ${b || '—'}, কেনা: ${pp}, বিক্রয়: ${sp}`);
       if (selectedCompany) renderCompanyProducts();
     }
@@ -556,10 +582,10 @@
       `;
     }
 
-    function saveNew() {
+    async function saveNew() {
       const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
       const code = 'NEW' + String(added.length + 1).padStart(4, '0');
-      added.push({
+      const item = {
         c: code,
         n: document.getElementById('addName').value.trim(),
         b: getSelectedBrand('add'),
@@ -568,10 +594,22 @@
         pp: Number(document.getElementById('addPP').value || 0),
         sp: Number(document.getElementById('addSP').value || 0),
         img: ''
-      });
+      };
+      added.push(item);
       localStorage.setItem(ADDED_STORAGE, JSON.stringify(added));
+
+      const sheetUrl = localStorage.getItem(SHEET_STORAGE);
+      if (sheetUrl) {
+        try {
+          await fetch(sheetUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify({ action: 'add', ...item })
+          });
+        } catch (e) {}
+      }
       updateStatus();
-      alert(`সেভ হয়েছে! (${code}) — 'খুঁজুন' ট্যাব থেকে যেকোনো সময় CSV/Excel ডাউনলোড করতে পারবেন।`);
+      alert(`সেভ হয়েছে! (${code})${sheetUrl ? ' — লাইভ Google Sheet-এ পাঠানো হয়েছে!' : ''}`);
     }
 
     function searchProducts() {
