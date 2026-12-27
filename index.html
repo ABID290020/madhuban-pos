@@ -162,6 +162,7 @@
   <script>
     const KEY_STORAGE = 'madhuban_gemini_key';
     const SHEET_STORAGE = 'madhuban_sheet_url';
+    const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzjX7fbjzCBkXRO4ad-aNLLwAVLiLopc8DebWdwyJCJNXYFjYS-CzV6r6IFzwQiM7MHEQ/exec';
     const ADDED_STORAGE = 'madhuban_added_products';
     const EDITS_STORAGE = 'madhuban_price_edits';
     let baseProducts = [];
@@ -206,9 +207,13 @@
       });
     }
 
+    function getSheetUrl() {
+      return localStorage.getItem(SHEET_STORAGE) || DEFAULT_SHEET_URL;
+    }
+
     function updateStatus() {
       const all = getAllProducts();
-      const live = localStorage.getItem(SHEET_STORAGE) ? ' | লাইভ শিট ✅' : '';
+      const live = getSheetUrl() ? ' | লাইভ শিট ✅' : '';
       document.getElementById('statusLine').textContent = `মোট প্রোডাক্ট: ${all.length}টি${live}`;
     }
 
@@ -219,7 +224,7 @@
         if (params.get('sheet')) localStorage.setItem(SHEET_STORAGE, params.get('sheet').trim());
         history.replaceState(null, '', location.pathname);
       }
-      const sheetUrl = localStorage.getItem(SHEET_STORAGE);
+      const sheetUrl = getSheetUrl();
       if (sheetUrl) {
         try {
           const res = await fetch(sheetUrl + '?t=' + Date.now(), { cache: 'no-store' });
@@ -332,7 +337,7 @@
       edits[prodKey] = { b, pp, sp };
       localStorage.setItem(EDITS_STORAGE, JSON.stringify(edits));
 
-      const sheetUrl = localStorage.getItem(SHEET_STORAGE);
+      const sheetUrl = getSheetUrl();
       if (sheetUrl) {
         const [c, ...nParts] = prodKey.split('::');
         const n = nParts.join('::');
@@ -598,7 +603,7 @@
       added.push(item);
       localStorage.setItem(ADDED_STORAGE, JSON.stringify(added));
 
-      const sheetUrl = localStorage.getItem(SHEET_STORAGE);
+      const sheetUrl = getSheetUrl();
       if (sheetUrl) {
         try {
           await fetch(sheetUrl, {
