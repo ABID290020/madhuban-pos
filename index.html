@@ -244,21 +244,33 @@
         if (params.get('sheet')) localStorage.setItem(SHEET_STORAGE, params.get('sheet').trim());
         history.replaceState(null, '', location.pathname);
       }
+      if (!localStorage.getItem(KEY_STORAGE)) {
+        document.getElementById('keyModal').classList.add('open');
+      }
+      try {
+        const res = await fetch('./products.json?v=' + Date.now(), { cache: 'no-store' });
+        baseProducts = await res.json();
+        updateStatus();
+        document.getElementById('manBrandContainer').innerHTML = brandSelectHtml('', 'man');
+      } catch (e) {}
+
       const sheetUrl = getSheetUrl();
       if (sheetUrl) {
         try {
           const res = await fetch(sheetUrl + '?t=' + Date.now(), { cache: 'no-store' });
           const rows = await res.json();
-          if (Array.isArray(rows) && rows.length) baseProducts = rows;
+          if (Array.isArray(rows) && rows.length) {
+            baseProducts = rows;
+            updateStatus();
+            if (!document.getElementById('addTab').classList.contains('hidden')) {
+              const prev = getSelectedBrand('man');
+              document.getElementById('manBrandContainer').innerHTML = brandSelectHtml(prev, 'man');
+            }
+            if (!document.getElementById('companyTab').classList.contains('hidden') && !selectedCompany) {
+              renderCompanyList();
+            }
+          }
         } catch (e) { console.warn('Sheet load fallback:', e); }
-      }
-      if (!baseProducts.length) {
-        const res = await fetch('./products.json?v=' + Date.now(), { cache: 'no-store' });
-        baseProducts = await res.json();
-      }
-      updateStatus();
-      if (!localStorage.getItem(KEY_STORAGE)) {
-        document.getElementById('keyModal').classList.add('open');
       }
     }
 
@@ -551,12 +563,26 @@
       return { status: 'NOT_FOUND', message_bn: `সতর্কতা: '${dComp || 'অজানা কোম্পানি'}'-এর '${detected.product_name || ''}' প্রোডাক্টটি আপনার লিস্টে নেই! এখন এন্ট্রি করতে হবে।`, matches: top };
     }
 
-    function fileToBase64(file) {
+    function compressImageToBase64(file, maxDim = 1024, quality = 0.78) {
       return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result.split(',')[1]);
-        r.onerror = reject;
-        r.readAsDataURL(file);
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(dataUrl.split(',')[1]);
+        };
+        img.onerror = reject;
+        img.src = url;
       });
     }
 
@@ -574,13 +600,13 @@
       document.getElementById('resultBox').classList.add('hidden');
 
       try {
-        const b64 = await fileToBase64(file);
+        const b64 = await compressImageToBase64(file);
         const prompt = "You are a Bangladeshi pharmacy expert AI. Inspect this medicine photo and return ONLY valid JSON with keys: product_name, generic_name, company_name, category, unit, pack_size.";
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ parts: [{ inline_data: { mime_type: file.type || 'image/jpeg', data: b64 } }, { text: prompt }] }],
+            contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: prompt }] }],
             generationConfig: { response_mime_type: 'application/json', temperature: 0.1 }
           })
         });
