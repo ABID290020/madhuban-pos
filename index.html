@@ -96,9 +96,12 @@
 </head>
 <body>
   <header>
-    <div>
-      <h1>মধুবন ফার্মেসী — প্রোডাক্ট ইনপুট যাচাই</h1>
-      <small id="statusLine">লোড হচ্ছে...</small>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div>
+        <h1>মধুবন ফার্মেসী — প্রোডাক্ট ইনপুট যাচাই</h1>
+        <small id="statusLine">লোড হচ্ছে...</small>
+      </div>
+      <button onclick="shareAppLink()" style="background:rgba(255,255,255,0.2); color:#fff; border:1px solid rgba(255,255,255,0.35); border-radius:10px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">🔗 শেয়ার</button>
     </div>
   </header>
 
@@ -195,6 +198,7 @@
       <input id="apiKeyInput" type="password" placeholder="AQ... বা AIza..." />
       <div style="display:flex; gap:8px; margin-top:14px;">
         <button class="btn btn-primary" onclick="saveKey()">সেভ করুন</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('keyModal').classList.remove('open')">বন্ধ করুন</button>
       </div>
     </div>
   </div>
@@ -264,9 +268,6 @@
         if (params.get('sheet')) localStorage.setItem(SHEET_STORAGE, params.get('sheet').trim());
         history.replaceState(null, '', location.pathname);
       }
-      if (!localStorage.getItem(KEY_STORAGE)) {
-        document.getElementById('keyModal').classList.add('open');
-      }
       try {
         const res = await fetch('./products.json?v=' + Date.now(), { cache: 'no-store' });
         baseProducts = await res.json();
@@ -299,6 +300,24 @@
       if (!k) return alert('API Key লিখুন');
       localStorage.setItem(KEY_STORAGE, k);
       document.getElementById('keyModal').classList.remove('open');
+    }
+
+    async function shareAppLink() {
+      const key = (localStorage.getItem(KEY_STORAGE) || '').trim();
+      const shareUrl = location.origin + location.pathname + (key ? ('#key=' + encodeURIComponent(key)) : '');
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'মধুবন ফার্মেসী অ্যাপ', url: shareUrl });
+          return;
+        } catch (e) {}
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          return alert('✅ লিংক কপি হয়েছে!' + (key ? ' (API Key সহ — অন্য ফোনে আবার কী চাইবে না)' : ''));
+        } catch (e) {}
+      }
+      prompt('এই লিংকটি কপি করে শেয়ার করুন:', shareUrl);
     }
 
     function switchTab(tab) {
