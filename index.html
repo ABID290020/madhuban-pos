@@ -799,7 +799,7 @@
       const startMs = Date.now();
 
       try {
-        const b64 = await compressImageToBase64(file, 1024, 0.72);
+        const b64 = await compressImageToBase64(file, 1200, 0.80);
         loadingBox.textContent = '⏳ AI দ্রুত ইনভয়েস পড়ছে...';
         const prompt =
           'Extract ALL product lines from this pharmacy invoice image. Return ONLY compact JSON: ' +
@@ -893,6 +893,30 @@
       }
     }
 
+    function rematchInvoiceRow(idx) {
+      const inp = document.getElementById('invName_' + idx);
+      if (!inp) return;
+      const newName = inp.value.trim();
+      invoiceRowsState[idx].raw.product_name = newName;
+      const cands = matchInvoiceItemByName(newName);
+      invoiceRowsState[idx].cands = cands;
+      const best = cands[0];
+      const matchedKey = (best && best.score >= 0.65) ? best.product._key : '__SKIP__';
+      invoiceRowsState[idx].selectedKey = matchedKey;
+
+      const sel = document.getElementById('invSel_' + idx);
+      sel.innerHTML = [
+        ...cands.map(c => {
+          const p = c.product;
+          const label = `${p.n} — ${p.b || 'কোম্পানি নেই'} (${p.c || '—'}) [কেনা:${p.pp || 0}, বিক্রয়:${p.sp || 0}]`;
+          return `<option value="${esc(p._key)}" ${p._key === matchedKey ? 'selected' : ''}>${esc(label)}</option>`;
+        }),
+        `<option value="__SKIP__" ${matchedKey === '__SKIP__' ? 'selected' : ''}>⏭️ বাদ দিন (স্কিপ)</option>`,
+        `<option value="__NEW__" ${matchedKey === '__NEW__' ? 'selected' : ''}>➕ নতুন প্রোডাক্ট হিসেবে যোগ করুন</option>`
+      ].join('');
+      onInvoiceMatchChange(idx);
+    }
+
     function renderInvoiceResults() {
       const box = document.getElementById('invResultBox');
       box.classList.remove('hidden');
@@ -935,8 +959,12 @@
             <div style="display:flex; align-items:flex-start; gap:8px;">
               <input id="invChk_${i}" type="checkbox" ${isMatched ? 'checked' : ''} style="width:18px; height:18px; margin-top:2px; flex-shrink:0;" />
               <div style="flex:1; min-width:0;">
-                <div style="font-weight:700; font-size:13px;">${esc(it.product_name || '—')}</div>
-                <div style="font-size:11px; color:#64748b; margin-top:2px;">
+                <label style="margin-top:0; font-size:11px; color:#475569;">প্রোডাক্টের নাম (ভুল হলে ঠিক করে নিন)</label>
+                <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
+                  <input id="invName_${i}" type="text" value="${esc(it.product_name || '')}" style="padding:6px 8px; font-size:13px; font-weight:700; margin-top:0; flex:1;" />
+                  <button class="btn btn-secondary btn-sm" style="white-space:nowrap; padding:7px 9px;" onclick="rematchInvoiceRow(${i})">🔄 মিলান</button>
+                </div>
+                <div style="font-size:11px; color:#64748b; margin-top:3px;">
                   পরিমাণ: ${esc(it.qty || 0)} | ইউনিট: ${esc(it.unit_price || 0)} | নেট: ${esc(it.net_price ?? it.unit_price ?? 0)}
                 </div>
                 <div id="invBrandTag_${i}" style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:${brandBg}; color:${brandCol};">
@@ -998,7 +1026,8 @@
         if (val === '__SKIP__') return;
         const pp = Number(document.getElementById('invPP_' + i).value || 0);
         const sp = Number(document.getElementById('invSP_' + i).value || 0);
-        tasks.push({ row, val, pp, sp });
+        const editedName = (document.getElementById('invName_' + i)?.value || row.raw.product_name || '').trim();
+        tasks.push({ row, val, pp, sp, editedName });
       });
 
       if (!tasks.length) {
@@ -1014,7 +1043,7 @@
           const code = 'NEW' + String(baseProducts.length + added.length + 1).padStart(4, '0');
           const item = {
             c: code,
-            n: t.row.raw.product_name || 'Unknown',
+            n: t.editedName || t.row.raw.product_name || 'Unknown',
             b: '',
             cat: 'Tablet',
             u: 'box',
