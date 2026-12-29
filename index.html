@@ -871,18 +871,22 @@
       const spInp = document.getElementById('invSP_' + idx);
       const brandTag = document.getElementById('invBrandTag_' + idx);
 
+      const brandWrap = document.getElementById('invNewBrandWrap_' + idx);
       if (val === '__SKIP__') {
         chk.checked = false;
         brandTag.textContent = 'স্কিপ করা হয়েছে';
         brandTag.style.background = '#e2e8f0';
         brandTag.style.color = '#475569';
+        if (brandWrap) brandWrap.classList.add('hidden');
       } else if (val === '__NEW__') {
         chk.checked = true;
         brandTag.textContent = 'নতুন প্রোডাক্ট হিসেবে যোগ হবে';
         brandTag.style.background = '#dbeafe';
         brandTag.style.color = '#1e40af';
+        if (brandWrap) brandWrap.classList.remove('hidden');
       } else {
         chk.checked = true;
+        if (brandWrap) brandWrap.classList.add('hidden');
         const prod = getAllProducts().find(p => p._key === val);
         if (prod) {
           spInp.value = prod.sp || 0;
@@ -978,6 +982,10 @@
                 ${opts}
               </select>
             </div>
+            <div id="invNewBrandWrap_${i}" class="${row.selectedKey === '__NEW__' ? '' : 'hidden'}" style="margin-top:6px;">
+              <label style="margin-top:0; font-size:11px; color:#1e40af;">নতুন প্রোডাক্টের কোম্পানি / ব্র্যান্ড বাছাই করুন</label>
+              ${brandSelectHtml(d.supplier_name || '', 'invNew_' + i)}
+            </div>
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:6px;">
               <div>
                 <label style="margin-top:0; font-size:11px;">নতুন কেনা দাম</label>
@@ -1027,7 +1035,7 @@
         const pp = Number(document.getElementById('invPP_' + i).value || 0);
         const sp = Number(document.getElementById('invSP_' + i).value || 0);
         const editedName = (document.getElementById('invName_' + i)?.value || row.raw.product_name || '').trim();
-        tasks.push({ row, val, pp, sp, editedName });
+        tasks.push({ row, val, pp, sp, editedName, idx: i });
       });
 
       if (!tasks.length) {
@@ -1044,7 +1052,7 @@
           const item = {
             c: code,
             n: t.editedName || t.row.raw.product_name || 'Unknown',
-            b: '',
+            b: getSelectedBrand('invNew_' + t.idx),
             cat: 'Tablet',
             u: 'box',
             pp: t.pp,
