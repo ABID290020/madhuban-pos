@@ -29,10 +29,10 @@
     header h1 { margin: 0; font-size: 17px; font-weight: 700; }
     header small { display: block; font-size: 12px; opacity: 0.9; margin-top: 2px; }
     .container { max-width: 600px; margin: 0 auto; padding: 14px; }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+    .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 14px; }
     .tab-btn {
-      padding: 10px 4px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--card); font-weight: 600; font-size: 12px; cursor: pointer; color: var(--muted);
+      padding: 9px 2px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card); font-weight: 600; font-size: 11px; cursor: pointer; color: var(--muted);
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .card {
@@ -105,6 +105,7 @@
   <div class="container">
     <div class="tabs">
       <button class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 যাচাই</button>
+      <button class="tab-btn" id="tabInvBtn" onclick="switchTab('inv')">🧾 ইনভয়েস</button>
       <button class="tab-btn" id="tabAddBtn" onclick="switchTab('add')">➕ নতুন যোগ</button>
       <button class="tab-btn" id="tabCompanyBtn" onclick="switchTab('company')">🏢 কোম্পানি</button>
       <button class="tab-btn" id="tabSearchBtn" onclick="switchTab('search')">🔍 খুঁজুন</button>
@@ -123,6 +124,25 @@
 
       <div id="loadingBox" class="card loader hidden">⏳ AI দিয়ে ওষুধ ও কোম্পানি যাচাই করা হচ্ছে...</div>
       <div id="resultBox" class="hidden"></div>
+    </div>
+
+    <div id="invTab" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 6px 0; font-size:15px;">🧾 ইনভয়েস স্ক্যান করে কেনা দাম আপডেট</h3>
+        <p style="margin:0 0 10px 0; font-size:12px; color:#64748b; line-height:1.4;">
+          একই ইনভয়েসে বিভিন্ন কোম্পানির ওষুধ থাকলেও শুধু <strong>ওষুধের নাম</strong> দিয়ে মিলিয়ে দেখা হবে, যাতে প্রতিটি ওষুধের <strong>আসল কোম্পানি/ব্র্যান্ড</strong> ঠিক থাকে।
+        </p>
+        <div class="action-grid">
+          <button class="btn btn-primary" onclick="document.getElementById('invCamInput').click()">📷 ইনভয়েস ছবি</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('invGalInput').click()">🖼️ গ্যালারি</button>
+        </div>
+        <input id="invCamInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleInvoiceFile(this)" />
+        <input id="invGalInput" type="file" accept="image/*" class="hidden" onchange="handleInvoiceFile(this)" />
+        <img id="invPreviewImg" class="preview-img hidden" />
+      </div>
+
+      <div id="invLoadingBox" class="card loader hidden">⏳ ইনভয়েস পড়ে সব প্রোডাক্ট ও কেনা দাম বের করা হচ্ছে...</div>
+      <div id="invResultBox" class="hidden"></div>
     </div>
 
     <div id="addTab" class="hidden">
@@ -283,10 +303,12 @@
 
     function switchTab(tab) {
       document.getElementById('scanTab').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('invTab').classList.toggle('hidden', tab !== 'inv');
       document.getElementById('addTab').classList.toggle('hidden', tab !== 'add');
       document.getElementById('companyTab').classList.toggle('hidden', tab !== 'company');
       document.getElementById('searchTab').classList.toggle('hidden', tab !== 'search');
       document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabInvBtn').classList.toggle('active', tab === 'inv');
       document.getElementById('tabAddBtn').classList.toggle('active', tab === 'add');
       document.getElementById('tabCompanyBtn').classList.toggle('active', tab === 'company');
       document.getElementById('tabSearchBtn').classList.toggle('active', tab === 'search');
@@ -728,6 +750,300 @@
     }
     function escAttr(s) {
       return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    // ===== Invoice Photo Scanner (Multi-brand Distributor Ready) =====
+    let lastInvoiceData = null;
+    let invoiceRowsState = [];
+    let invoicePriceMode = 'net'; // 'net' or 'unit'
+
+    function matchInvoiceItemByName(itemName) {
+      const dName = norm(itemName);
+      if (!dName) return [];
+      const dTokens = dName.split(' ').filter(Boolean);
+      const dFirst = dTokens[0] || '';
+      const dNum = (String(itemName).match(/\b(\d{2,4})\b/) || [])[1] || '';
+
+      const cands = [];
+      for (const p of getAllProducts()) {
+        const pn = norm(p.n);
+        if (!pn) continue;
+        let score = similarity(dName, pn);
+        if (pn.includes(dName) || dName.includes(pn)) score = Math.max(score, 0.92);
+        const pFirst = pn.split(' ')[0] || '';
+        if (dFirst.length >= 4 && dFirst === pFirst) score = Math.max(score, 0.85);
+        if (dFirst.length >= 4 && pFirst.startsWith(dFirst)) score = Math.max(score, 0.78);
+        if (dNum && pn.includes(dNum) && dFirst.length >= 3 && pn.includes(dFirst)) {
+          score = Math.max(score, 0.9);
+        }
+        if (score >= 0.48) cands.push({ product: p, score });
+      }
+      cands.sort((a, b) => b.score - a.score);
+      return cands.slice(0, 8);
+    }
+
+    async function handleInvoiceFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const key = localStorage.getItem(KEY_STORAGE);
+      if (!key) return document.getElementById('keyModal').classList.add('open');
+
+      const img = document.getElementById('invPreviewImg');
+      img.src = URL.createObjectURL(file);
+      img.classList.remove('hidden');
+
+      document.getElementById('invLoadingBox').classList.remove('hidden');
+      document.getElementById('invResultBox').classList.add('hidden');
+
+      try {
+        const b64 = await compressImageToBase64(file, 1400, 0.85);
+        const prompt =
+          "You are a Bangladeshi pharmacy invoice OCR expert AI. Inspect this pharmacy invoice/memo image carefully and extract ALL product line items and pricing. " +
+          "Return ONLY valid JSON with keys: " +
+          "supplier_name (string), invoice_date (string), total_amount (number), discount_amount (number), discount_percent (number), net_total (number), " +
+          "items (array of { product_name (string), qty (number), unit_price (number), net_price (number) }). " +
+          "If an invoice-level discount_percent applies and individual net_price is not printed, compute net_price = round(unit_price * (1 - discount_percent/100), 2). " +
+          "If no discount applies, net_price = unit_price. Use numbers only for prices.";
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: prompt }] }],
+            generationConfig: { response_mime_type: 'application/json', temperature: 0.1 }
+          })
+        });
+        const data = await res.json();
+        document.getElementById('invLoadingBox').classList.add('hidden');
+        if (!res.ok) throw new Error(data.error?.message || 'API error');
+
+        const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+        lastInvoiceData = parsed;
+        invoicePriceMode = 'net';
+        const items = Array.isArray(parsed.items) ? parsed.items : [];
+        invoiceRowsState = items.map(it => {
+          const cands = matchInvoiceItemByName(it.product_name || '');
+          const best = cands[0];
+          const matchedKey = (best && best.score >= 0.65) ? best.product._key : '__SKIP__';
+          return { raw: it, cands, selectedKey: matchedKey };
+        });
+        renderInvoiceResults();
+      } catch (e) {
+        document.getElementById('invLoadingBox').classList.add('hidden');
+        alert('ইনভয়েস পড়তে সমস্যা হয়েছে: ' + e.message);
+      }
+      input.value = '';
+    }
+
+    function setInvoicePriceMode(mode) {
+      invoicePriceMode = mode;
+      invoiceRowsState.forEach((row, i) => {
+        const inp = document.getElementById('invPP_' + i);
+        if (!inp) return;
+        const val = mode === 'net' ? (row.raw.net_price ?? row.raw.unit_price ?? 0) : (row.raw.unit_price ?? row.raw.net_price ?? 0);
+        inp.value = Number(val || 0).toFixed(2).replace(/\.00$/, '');
+      });
+      const btnNet = document.getElementById('invModeNetBtn');
+      const btnUnit = document.getElementById('invModeUnitBtn');
+      if (btnNet && btnUnit) {
+        btnNet.className = 'btn btn-sm ' + (mode === 'net' ? 'btn-primary' : 'btn-secondary');
+        btnUnit.className = 'btn btn-sm ' + (mode === 'unit' ? 'btn-primary' : 'btn-secondary');
+      }
+    }
+
+    function onInvoiceMatchChange(idx) {
+      const sel = document.getElementById('invSel_' + idx);
+      const val = sel.value;
+      invoiceRowsState[idx].selectedKey = val;
+      const chk = document.getElementById('invChk_' + idx);
+      const spInp = document.getElementById('invSP_' + idx);
+      const brandTag = document.getElementById('invBrandTag_' + idx);
+
+      if (val === '__SKIP__') {
+        chk.checked = false;
+        brandTag.textContent = 'স্কিপ করা হয়েছে';
+        brandTag.style.background = '#e2e8f0';
+        brandTag.style.color = '#475569';
+      } else if (val === '__NEW__') {
+        chk.checked = true;
+        brandTag.textContent = 'নতুন প্রোডাক্ট হিসেবে যোগ হবে';
+        brandTag.style.background = '#dbeafe';
+        brandTag.style.color = '#1e40af';
+      } else {
+        chk.checked = true;
+        const prod = getAllProducts().find(p => p._key === val);
+        if (prod) {
+          spInp.value = prod.sp || 0;
+          brandTag.textContent = 'আসল কোম্পানি: ' + (prod.b && prod.b.trim() ? prod.b : 'দেওয়া নেই');
+          brandTag.style.background = (prod.b && prod.b.trim()) ? '#dcfce7' : '#fef3c7';
+          brandTag.style.color = (prod.b && prod.b.trim()) ? '#166534' : '#92400e';
+        }
+      }
+    }
+
+    function renderInvoiceResults() {
+      const box = document.getElementById('invResultBox');
+      box.classList.remove('hidden');
+      const d = lastInvoiceData || {};
+
+      if (!invoiceRowsState.length) {
+        box.innerHTML = `<div class="card"><p style="margin:0; color:#991b1b; font-weight:600;">ইনভয়েস থেকে কোনো প্রোডাক্ট পড়া যায়নি। আরেকটু পরিষ্কার করে ছবি তুলে চেষ্টা করুন।</p></div>`;
+        return;
+      }
+
+      const discInfo = d.discount_percent ? ` | ডিসকাউন্ট: ${esc(d.discount_percent)}%` : '';
+      const totalInfo = d.net_total || d.total_amount ? ` | মোট: ৳${esc(d.net_total || d.total_amount)}` : '';
+
+      const rowsHtml = invoiceRowsState.map((row, i) => {
+        const it = row.raw;
+        const curProd = getAllProducts().find(p => p._key === row.selectedKey);
+        const ppVal = invoicePriceMode === 'net' ? (it.net_price ?? it.unit_price ?? 0) : (it.unit_price ?? it.net_price ?? 0);
+        const spVal = curProd ? (curProd.sp || 0) : 0;
+        const isMatched = Boolean(curProd);
+
+        const brandText = isMatched
+          ? ('আসল কোম্পানি: ' + (curProd.b && curProd.b.trim() ? curProd.b : 'দেওয়া নেই'))
+          : 'মিল পাওয়া যায়নি — বাছাই করুন বা স্কিপ করুন';
+        const brandBg = isMatched ? (curProd.b && curProd.b.trim() ? '#dcfce7' : '#fef3c7') : '#fee2e2';
+        const brandCol = isMatched ? (curProd.b && curProd.b.trim() ? '#166534' : '#92400e') : '#991b1b';
+
+        const opts = [
+          ...row.cands.map(c => {
+            const p = c.product;
+            const label = `${p.n} — ${p.b || 'কোম্পানি নেই'} (${p.c || '—'}) [কেনা:${p.pp || 0}, বিক্রয়:${p.sp || 0}]`;
+            return `<option value="${esc(p._key)}" ${p._key === row.selectedKey ? 'selected' : ''}>${esc(label)}</option>`;
+          }),
+          `<option value="__SKIP__" ${row.selectedKey === '__SKIP__' ? 'selected' : ''}>⏭️ বাদ দিন (স্কিপ)</option>`,
+          `<option value="__NEW__" ${row.selectedKey === '__NEW__' ? 'selected' : ''}>➕ নতুন প্রোডাক্ট হিসেবে যোগ করুন</option>`
+        ].join('');
+
+        return `
+          <div class="match-item" style="background:#fff; margin-top:10px;">
+            <div style="display:flex; align-items:flex-start; gap:8px;">
+              <input id="invChk_${i}" type="checkbox" ${isMatched ? 'checked' : ''} style="width:18px; height:18px; margin-top:2px; flex-shrink:0;" />
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:700; font-size:13px;">${esc(it.product_name || '—')}</div>
+                <div style="font-size:11px; color:#64748b; margin-top:2px;">
+                  পরিমাণ: ${esc(it.qty || 0)} | ইউনিট: ${esc(it.unit_price || 0)} | নেট: ${esc(it.net_price ?? it.unit_price ?? 0)}
+                </div>
+                <div id="invBrandTag_${i}" style="display:inline-block; margin-top:4px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:${brandBg}; color:${brandCol};">
+                  ${esc(brandText)}
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:8px;">
+              <label style="margin-top:0; font-size:11px;">আপনার লিস্টে কোন ওষুধের সাথে মিলছে (আসল কোম্পানি দেখে বাছাই করুন)</label>
+              <select id="invSel_${i}" onchange="onInvoiceMatchChange(${i})" style="width:100%; padding:7px 8px; border:1px solid var(--border); border-radius:8px; font-size:12px; margin-top:2px; background:#fff;">
+                ${opts}
+              </select>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-top:6px;">
+              <div>
+                <label style="margin-top:0; font-size:11px;">নতুন কেনা দাম</label>
+                <input id="invPP_${i}" type="number" step="0.01" value="${Number(ppVal || 0).toFixed(2).replace(/\.00$/, '')}" style="padding:7px 8px; font-size:13px; margin-top:2px;" />
+              </div>
+              <div>
+                <label style="margin-top:0; font-size:11px;">বিক্রয় দাম</label>
+                <input id="invSP_${i}" type="number" step="0.01" value="${spVal}" style="padding:7px 8px; font-size:13px; margin-top:2px;" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.innerHTML = `
+        <div class="card">
+          <div style="font-size:13px; font-weight:700;">সাপ্লায়ার/ইনভয়েস: ${esc(d.supplier_name || 'শনাক্ত হয়নি')}</div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;">মোট আইটেম: ${invoiceRowsState.length}টি${discInfo}${totalInfo}</div>
+          <div style="display:flex; gap:6px; margin-top:10px;">
+            <button id="invModeNetBtn" class="btn btn-sm btn-primary" onclick="setInvoicePriceMode('net')">নেট দাম (ডিসকাউন্ট বাদে)</button>
+            <button id="invModeUnitBtn" class="btn btn-sm btn-secondary" onclick="setInvoicePriceMode('unit')">ইউনিট প্রাইস</button>
+          </div>
+        </div>
+        <div class="card">
+          <div style="font-weight:700; font-size:13px; margin-bottom:4px;">সব প্রোডাক্ট যাচাই করুন:</div>
+          ${rowsHtml}
+          <button id="invSaveAllBtn" class="btn btn-success" style="margin-top:14px;" onclick="saveAllInvoicePrices()">✅ সব চেক করা কেনা দাম সেভ করুন (লাইভ শিটে)</button>
+          <div id="invSaveStatus" style="font-size:12px; color:#0f766e; font-weight:600; text-align:center; margin-top:8px;"></div>
+        </div>
+      `;
+    }
+
+    async function saveAllInvoicePrices() {
+      const sheetUrl = getSheetUrl();
+      const edits = getEdits();
+      const added = JSON.parse(localStorage.getItem(ADDED_STORAGE) || '[]');
+      const btn = document.getElementById('invSaveAllBtn');
+      const statusEl = document.getElementById('invSaveStatus');
+      const allProds = getAllProducts();
+
+      const tasks = [];
+      invoiceRowsState.forEach((row, i) => {
+        const chk = document.getElementById('invChk_' + i);
+        if (!chk || !chk.checked) return;
+        const val = document.getElementById('invSel_' + i).value;
+        if (val === '__SKIP__') return;
+        const pp = Number(document.getElementById('invPP_' + i).value || 0);
+        const sp = Number(document.getElementById('invSP_' + i).value || 0);
+        tasks.push({ row, val, pp, sp });
+      });
+
+      if (!tasks.length) {
+        return alert('কোনো প্রোডাক্ট টিক (✅) দেওয়া নেই!');
+      }
+
+      btn.disabled = true;
+      let done = 0;
+      for (const t of tasks) {
+        done++;
+        statusEl.textContent = `⏳ সেভ হচ্ছে... ${done}/${tasks.length}`;
+        if (t.val === '__NEW__') {
+          const code = 'NEW' + String(baseProducts.length + added.length + 1).padStart(4, '0');
+          const item = {
+            c: code,
+            n: t.row.raw.product_name || 'Unknown',
+            b: '',
+            cat: 'Tablet',
+            u: 'box',
+            pp: t.pp,
+            sp: t.sp,
+            img: ''
+          };
+          added.push(item);
+          localStorage.setItem(ADDED_STORAGE, JSON.stringify(added));
+          if (sheetUrl) {
+            try {
+              await fetch(sheetUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                body: JSON.stringify({ action: 'add', ...item })
+              });
+            } catch (e) {}
+          }
+        } else {
+          const prod = allProds.find(p => p._key === t.val);
+          if (!prod) continue;
+          const realBrand = prod.b || '';
+          edits[t.val] = { b: realBrand, pp: t.pp, sp: t.sp };
+          localStorage.setItem(EDITS_STORAGE, JSON.stringify(edits));
+          if (sheetUrl) {
+            const [c, ...nParts] = t.val.split('::');
+            const n = nParts.join('::');
+            try {
+              await fetch(sheetUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                body: JSON.stringify({ action: 'edit', c: c === 'NOCODE' ? '' : c, n, b: realBrand, pp: t.pp, sp: t.sp })
+              });
+            } catch (e) {}
+          }
+        }
+      }
+
+      btn.disabled = false;
+      updateStatus();
+      statusEl.textContent = `✅ সম্পন্ন! মোট ${tasks.length}টি প্রোডাক্টের কেনা দাম আপডেট হয়েছে।`;
+      alert(`মোট ${tasks.length}টি প্রোডাক্টের কেনা দাম সফলভাবে লাইভ Google Sheet-এ সেভ হয়েছে! (প্রতিটি ওষুধের আসল কোম্পানি ঠিক রাখা হয়েছে)`);
     }
 
     init();
