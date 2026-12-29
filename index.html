@@ -771,12 +771,13 @@
         let score = similarity(dName, pn);
         if (pn.includes(dName) || dName.includes(pn)) score = Math.max(score, 0.92);
         const pFirst = pn.split(' ')[0] || '';
+        if (dFirst.length >= 3 && pn.includes(dFirst)) score = Math.max(score, 0.72);
         if (dFirst.length >= 4 && dFirst === pFirst) score = Math.max(score, 0.85);
         if (dFirst.length >= 4 && pFirst.startsWith(dFirst)) score = Math.max(score, 0.78);
         if (dNum && pn.includes(dNum) && dFirst.length >= 3 && pn.includes(dFirst)) {
           score = Math.max(score, 0.9);
         }
-        if (score >= 0.48) cands.push({ product: p, score });
+        if (score >= 0.40) cands.push({ product: p, score });
       }
       cands.sort((a, b) => b.score - a.score);
       return cands.slice(0, 8);
@@ -899,13 +900,15 @@
 
     function rematchInvoiceRow(idx) {
       const inp = document.getElementById('invName_' + idx);
+      const btn = document.getElementById('invRematchBtn_' + idx);
+      const msg = document.getElementById('invRematchMsg_' + idx);
       if (!inp) return;
       const newName = inp.value.trim();
       invoiceRowsState[idx].raw.product_name = newName;
       const cands = matchInvoiceItemByName(newName);
       invoiceRowsState[idx].cands = cands;
       const best = cands[0];
-      const matchedKey = (best && best.score >= 0.65) ? best.product._key : '__SKIP__';
+      const matchedKey = (best && best.score >= 0.65) ? best.product._key : (cands.length ? cands[0].product._key : '__NEW__');
       invoiceRowsState[idx].selectedKey = matchedKey;
 
       const sel = document.getElementById('invSel_' + idx);
@@ -919,6 +922,21 @@
         `<option value="__NEW__" ${matchedKey === '__NEW__' ? 'selected' : ''}>➕ নতুন প্রোডাক্ট হিসেবে যোগ করুন</option>`
       ].join('');
       onInvoiceMatchChange(idx);
+
+      if (msg) {
+        if (cands.length) {
+          msg.style.color = '#166534';
+          msg.textContent = `✅ ${cands.length}টি মিল পাওয়া গেছে — সেরা মিলটি সিলেক্ট করা হয়েছে (চাইলে নিচের তালিকা থেকে বদলান)।`;
+        } else {
+          msg.style.color = '#1e40af';
+          msg.textContent = `ℹ️ লিস্টে কোনো মিল পাওয়া যায়নি — 'নতুন প্রোডাক্ট হিসেবে যোগ করুন' চালু করে কোম্পানি বক্স দেখানো হয়েছে।`;
+        }
+      }
+      if (btn) {
+        const oldTxt = btn.textContent;
+        btn.textContent = cands.length ? '✅ মিলেছে' : '➕ নতুন';
+        setTimeout(() => { btn.textContent = oldTxt; }, 1600);
+      }
     }
 
     function renderInvoiceResults() {
@@ -966,8 +984,9 @@
                 <label style="margin-top:0; font-size:11px; color:#475569;">প্রোডাক্টের নাম (ভুল হলে ঠিক করে নিন)</label>
                 <div style="display:flex; gap:6px; align-items:center; margin-top:2px;">
                   <input id="invName_${i}" type="text" value="${esc(it.product_name || '')}" style="padding:6px 8px; font-size:13px; font-weight:700; margin-top:0; flex:1;" />
-                  <button class="btn btn-secondary btn-sm" style="white-space:nowrap; padding:7px 9px;" onclick="rematchInvoiceRow(${i})">🔄 মিলান</button>
+                  <button id="invRematchBtn_${i}" class="btn btn-secondary btn-sm" style="white-space:nowrap; padding:7px 9px;" onclick="rematchInvoiceRow(${i})">🔄 মিলান</button>
                 </div>
+                <div id="invRematchMsg_${i}" style="font-size:11px; font-weight:600; margin-top:3px;"></div>
                 <div style="font-size:11px; color:#64748b; margin-top:3px;">
                   পরিমাণ: ${esc(it.qty || 0)} | ইউনিট: ${esc(it.unit_price || 0)} | নেট: ${esc(it.net_price ?? it.unit_price ?? 0)}
                 </div>
