@@ -792,36 +792,48 @@
       img.src = URL.createObjectURL(file);
       img.classList.remove('hidden');
 
-      document.getElementById('invLoadingBox').classList.remove('hidden');
+      const loadingBox = document.getElementById('invLoadingBox');
+      loadingBox.textContent = '⏳ ছবি দ্রুত প্রস্তুত করা হচ্ছে...';
+      loadingBox.classList.remove('hidden');
       document.getElementById('invResultBox').classList.add('hidden');
+      const startMs = Date.now();
 
       try {
-        const b64 = await compressImageToBase64(file, 1400, 0.85);
+        const b64 = await compressImageToBase64(file, 1024, 0.72);
+        loadingBox.textContent = '⏳ AI দ্রুত ইনভয়েস পড়ছে...';
         const prompt =
-          "You are a Bangladeshi pharmacy invoice OCR expert AI. Inspect this pharmacy invoice/memo image carefully and extract ALL product line items and pricing. " +
-          "Return ONLY valid JSON with keys: " +
-          "supplier_name (string), invoice_date (string), total_amount (number), discount_amount (number), discount_percent (number), net_total (number), " +
-          "items (array of { product_name (string), qty (number), unit_price (number), net_price (number) }). " +
-          "If an invoice-level discount_percent applies and individual net_price is not printed, compute net_price = round(unit_price * (1 - discount_percent/100), 2). " +
-          "If no discount applies, net_price = unit_price. Use numbers only for prices.";
+          'Extract ALL product lines from this pharmacy invoice image. Return ONLY compact JSON: ' +
+          '{"s":"supplier","dp":discount_percent_num,"nt":net_total_num,"i":[{"n":"name","q":qty_num,"u":unit_price_num,"p":net_price_num}]}. ' +
+          'If invoice discount applies and net price missing, p=round(u*(1-dp/100),2); else p=u. Numbers only.';
 
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(key)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: prompt }] }],
-            generationConfig: { response_mime_type: 'application/json', temperature: 0.1 }
+            generationConfig: { response_mime_type: 'application/json', temperature: 0 }
           })
         });
         const data = await res.json();
-        document.getElementById('invLoadingBox').classList.add('hidden');
+        loadingBox.classList.add('hidden');
         if (!res.ok) throw new Error(data.error?.message || 'API error');
 
-        const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+        const raw = JSON.parse(data.candidates[0].content.parts[0].text);
+        const parsed = {
+          supplier_name: raw.supplier_name || raw.s || '',
+          discount_percent: Number(raw.discount_percent ?? raw.dp ?? 0),
+          net_total: Number(raw.net_total ?? raw.nt ?? raw.total_amount ?? 0),
+          scan_sec: ((Date.now() - startMs) / 1000).toFixed(1),
+          items: (Array.isArray(raw.i) ? raw.i : (Array.isArray(raw.items) ? raw.items : [])).map(it => ({
+            product_name: it.n || it.product_name || '',
+            qty: Number(it.q ?? it.qty ?? 0),
+            unit_price: Number(it.u ?? it.unit_price ?? 0),
+            net_price: Number(it.p ?? it.net_price ?? it.u ?? it.unit_price ?? 0)
+          }))
+        };
         lastInvoiceData = parsed;
         invoicePriceMode = 'net';
-        const items = Array.isArray(parsed.items) ? parsed.items : [];
-        invoiceRowsState = items.map(it => {
+        invoiceRowsState = parsed.items.map(it => {
           const cands = matchInvoiceItemByName(it.product_name || '');
           const best = cands[0];
           const matchedKey = (best && best.score >= 0.65) ? best.product._key : '__SKIP__';
@@ -829,7 +841,7 @@
         });
         renderInvoiceResults();
       } catch (e) {
-        document.getElementById('invLoadingBox').classList.add('hidden');
+        loadingBox.classList.add('hidden');
         alert('ইনভয়েস পড়তে সমস্যা হয়েছে: ' + e.message);
       }
       input.value = '';
@@ -893,6 +905,7 @@
 
       const discInfo = d.discount_percent ? ` | ডিসকাউন্ট: ${esc(d.discount_percent)}%` : '';
       const totalInfo = d.net_total || d.total_amount ? ` | মোট: ৳${esc(d.net_total || d.total_amount)}` : '';
+      const timeInfo = d.scan_sec ? ` | সময়: ${esc(d.scan_sec)} সে.` : '';
 
       const rowsHtml = invoiceRowsState.map((row, i) => {
         const it = row.raw;
@@ -954,7 +967,7 @@
       box.innerHTML = `
         <div class="card">
           <div style="font-size:13px; font-weight:700;">সাপ্লায়ার/ইনভয়েস: ${esc(d.supplier_name || 'শনাক্ত হয়নি')}</div>
-          <div style="font-size:12px; color:#64748b; margin-top:2px;">মোট আইটেম: ${invoiceRowsState.length}টি${discInfo}${totalInfo}</div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;">মোট আইটেম: ${invoiceRowsState.length}টি${discInfo}${totalInfo}${timeInfo}</div>
           <div style="display:flex; gap:6px; margin-top:10px;">
             <button id="invModeNetBtn" class="btn btn-sm btn-primary" onclick="setInvoicePriceMode('net')">নেট দাম (ডিসকাউন্ট বাদে)</button>
             <button id="invModeUnitBtn" class="btn btn-sm btn-secondary" onclick="setInvoicePriceMode('unit')">ইউনিট প্রাইস</button>
